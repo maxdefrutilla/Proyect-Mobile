@@ -28,7 +28,7 @@ private data class ItemMenu(
 
 private val ItemsMenu = listOf(
     ItemMenu(Rutas.INICIO, "Inicio", Icons.Filled.Home),
-    ItemMenu(Rutas.PROGRAMAS, "Programa", Icons.Filled.Work),
+    ItemMenu(Rutas.PROGRAMAS, "Programas", Icons.Filled.Work),
     ItemMenu(Rutas.IMPACTO, "Impacto", Icons.Filled.VolunteerActivism),
     ItemMenu(Rutas.CATALOGO, "Catálogo", Icons.Filled.Storefront)
 )
