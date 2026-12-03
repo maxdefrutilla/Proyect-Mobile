@@ -3,7 +3,6 @@ package com.example.proyecto_corpaliv.ui.navigation
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.VolunteerActivism
 import androidx.compose.material.icons.filled.Work
@@ -17,6 +16,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.compose.material.icons.automirrored.filled.Login
+
 
 /** Ítem declarado en la barra inferior de navegación. */
 private data class ItemMenu(
@@ -26,12 +27,10 @@ private data class ItemMenu(
 )
 
 private val ItemsMenu = listOf(
-    ItemMenu(Rutas.PERFIL, "Perfil", Icons.Filled.Person),
     ItemMenu(Rutas.INICIO, "Inicio", Icons.Filled.Home),
     ItemMenu(Rutas.PROGRAMAS, "Programa", Icons.Filled.Work),
     ItemMenu(Rutas.IMPACTO, "Impacto", Icons.Filled.VolunteerActivism),
-    ItemMenu(Rutas.CATALOGO, "Catálogo", Icons.Filled.Storefront),
-    ItemMenu(Rutas.AUTH, "Acceso", Icons.AutoMirrored.Filled.Login)
+    ItemMenu(Rutas.CATALOGO, "Catálogo", Icons.Filled.Storefront)
 )
 
 @Composable

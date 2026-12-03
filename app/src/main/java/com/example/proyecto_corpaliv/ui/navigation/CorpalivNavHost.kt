@@ -43,7 +43,18 @@ import com.example.proyecto_corpaliv.ui.screens.programas.DetalleProgramaScreen
 import com.example.proyecto_corpaliv.ui.screens.programas.ProgramasScreen
 import com.example.proyecto_corpaliv.ui.screens.solicitudes.SolicitudesScreen
 import com.example.proyecto_corpaliv.viewmodel.CatalogoViewModel
-
+import com.example.proyecto_corpaliv.ui.screens.RegistroScreen
+import com.example.proyecto_corpaliv.viewmodel.AuthViewModel
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.automirrored.filled.Login
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.navigation.NavGraph.Companion.findStartDestination
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,12 +66,31 @@ fun CorpalivApp(
     val rutaActual = entradaActual?.destination?.route
     // Compartido entre el listado y el detalle para que ambos vean la misma fuente de datos.
     val catalogoViewModel: CatalogoViewModel = viewModel()
+    // Compartido entre AuthScreen, RegistroScreen y PerfilScreen.
+    val authViewModel: AuthViewModel = viewModel()
     val mostrarBarraInferior = !Rutas.esDetalle(rutaActual) &&
-        rutaActual != Rutas.CONTACTO &&
-        rutaActual != Rutas.SOLICITUDES
+            rutaActual != Rutas.CONTACTO &&
+            rutaActual != Rutas.SOLICITUDES &&
+            rutaActual != Rutas.REGISTRO
+
     val mostrarRetroceso = Rutas.esDetalle(rutaActual) ||
-        rutaActual == Rutas.CONTACTO ||
-        rutaActual == Rutas.SOLICITUDES
+            rutaActual == Rutas.CONTACTO ||
+            rutaActual == Rutas.SOLICITUDES ||
+            rutaActual == Rutas.REGISTRO
+    var menuCuentaAbierto by remember { mutableStateOf(false) }
+
+    val navegarDesdeMenu: (String) -> Unit = { ruta ->
+        menuCuentaAbierto = false
+        if (rutaActual != ruta) {
+            navController.navigate(ruta) {
+                popUpTo(navController.graph.findStartDestination().id) {
+                    saveState = true
+                }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -79,6 +109,42 @@ fun CorpalivApp(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = "Volver"
                             )
+                        }
+                    } else {
+                        Box {
+                            IconButton(onClick = { menuCuentaAbierto = true }) {
+                                Icon(
+                                    imageVector = Icons.Filled.Menu,
+                                    contentDescription = "Abrir menú"
+                                )
+                            }
+
+                            DropdownMenu(
+                                expanded = menuCuentaAbierto,
+                                onDismissRequest = { menuCuentaAbierto = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("Acceso") },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.Login,
+                                            contentDescription = null
+                                        )
+                                    },
+                                    onClick = { navegarDesdeMenu(Rutas.AUTH) }
+                                )
+
+                                DropdownMenuItem(
+                                    text = { Text("Perfil") },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Filled.Person,
+                                            contentDescription = null
+                                        )
+                                    },
+                                    onClick = { navegarDesdeMenu(Rutas.PERFIL) }
+                                )
+                            }
                         }
                     }
                 },
@@ -110,12 +176,47 @@ fun CorpalivApp(
         ) {
             composable(Rutas.PERFIL) {
                 PerfilScreen(
-                    onOpenAuth = { navController.navigate(Rutas.AUTH) }
+                    onOpenAuth = {
+                        navController.navigate(Rutas.AUTH) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onOpenRegistro = {
+                        navController.navigate(Rutas.REGISTRO) {
+                            launchSingleTop = true
+                        }
+                    },
+                    viewModel = authViewModel
                 )
             }
 
             composable(Rutas.AUTH) {
-                AuthScreen()
+                AuthScreen(
+                    onOpenPerfil = {
+                        navController.navigate(Rutas.PERFIL) {
+                            popUpTo(Rutas.AUTH) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    },
+                    onOpenRegistro = {
+                        navController.navigate(Rutas.REGISTRO) {
+                            launchSingleTop = true
+                        }
+                    },
+                    viewModel = authViewModel
+                )
+            }
+
+            composable(Rutas.REGISTRO) {
+                RegistroScreen(
+                    onRegistroExitoso = {
+                        navController.navigate(Rutas.PERFIL) {
+                            popUpTo(Rutas.REGISTRO) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    },
+                    viewModel = authViewModel
+                )
             }
 
             composable(Rutas.INICIO) {
@@ -206,8 +307,9 @@ fun CorpalivApp(
 
 
 private fun tituloDeRuta(ruta: String?): String = when {
-    ruta == Rutas.PERFIL -> "Registro de Empresa / Donante"
-    ruta == Rutas.AUTH -> "Acceso"
+    ruta == Rutas.PERFIL -> "Mi Perfil"
+    ruta == Rutas.AUTH -> "Iniciar sesión"
+    ruta == Rutas.REGISTRO -> "Registro de Empresa / Donante"
     ruta == Rutas.INICIO || ruta == null -> "CORPALIV"
     ruta == Rutas.PROGRAMAS -> "Programas"
     ruta == Rutas.IMPACTO -> "Impacto"

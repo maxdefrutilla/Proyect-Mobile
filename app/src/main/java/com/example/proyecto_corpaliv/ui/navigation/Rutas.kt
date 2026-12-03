@@ -11,21 +11,18 @@ object Rutas {
     const val SOLICITUDES = "solicitudes"
     const val PERFIL = "perfil"
     const val AUTH = "auth"
+    const val REGISTRO = "registro"
 
     // Destinos de detalle (con botón de retroceso en la barra superior)
     const val DETALLE_PROGRAMA = "detalle/programa/{programaId}"
     const val DETALLE_CASO = "detalle/caso/{casoId}"
     const val DETALLE_OFERTA = "detalle/oferta/{ofertaId}"
 
-    /** Construye la ruta de detalle de un programa de inclusión. */
     fun detallePrograma(id: String): String = "detalle/programa/$id"
 
-    /** Construye la ruta de detalle de un caso de impacto. */
     fun detalleCaso(id: String): String = "detalle/caso/$id"
 
-    /** Construye la ruta de detalle de una oferta del catálogo. */
     fun detalleOferta(id: String): String = "detalle/oferta/$id"
 
-    /** Indica si la ruta corresponde a una pantalla de detalle. */
     fun esDetalle(ruta: String?): Boolean = ruta?.startsWith("detalle/") == true
 }

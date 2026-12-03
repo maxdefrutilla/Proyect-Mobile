@@ -4,9 +4,9 @@ import androidx.compose.ui.graphics.Color
 
 // ---- Verde institucional (primario) ----
 
-val Verde10 = Color(0xFFE19698)
-val Verde20 = Color(0xFFCE5281)
-val Verde40 = Color(0xFFD3618B)
+val Verde10 = Color(0xFFFAA7A9)
+val Verde20 = Color(0xFFF5A6BE)
+val Verde40 = Color(0xFFF88DB4)
 val Verde50 = Color(0xFF0E8171)
 val Verde80 = Color(0xFFF5B5C9)
 val Verde90 = Color(0xFFFFFFFF)
@@ -14,8 +14,8 @@ val Verde95 = Color(0xFFB6FFF2)
 
 // ---- Azul de acompañamiento (secundario) ----
 val Azul10 = Color(0xFF001C38)
-val Azul20 = Color(0xFF50145D)
-val Azul40 = Color(0xFFE4AFF5)
+val Azul20 = Color(0xFFFFA5D6)
+val Azul40 = Color(0xFFF5AFE6)
 val Azul80 = Color(0xFFFA98B8)
 val Azul90 = Color(0xFFFA9DBC)
 val Azul95 = Color(0xFFE7F0FF)

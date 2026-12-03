@@ -1,163 +1,278 @@
 package com.example.proyecto_corpaliv.ui.screens
 
-import android.net.Uri
-import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
-import com.example.proyecto_corpaliv.CamaraUriFactory
-import com.example.proyecto_corpaliv.data.AppDatabase
-import com.example.proyecto_corpaliv.data.UsuarioEntity
-import kotlinx.coroutines.launch
+import com.example.proyecto_corpaliv.ui.components.AvisoDatosFicticios
+import com.example.proyecto_corpaliv.ui.components.EncabezadoSeccion
+import com.example.proyecto_corpaliv.viewmodel.AuthViewModel
 
 @Composable
 fun PerfilScreen(
     onOpenAuth: () -> Unit,
-    modifier: Modifier = Modifier
+    onOpenRegistro: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: AuthViewModel = viewModel()
 ) {
-    val context = LocalContext.current
-    val coroutineScope = rememberCoroutineScope()
-    val db = remember { AppDatabase.getDatabase(context) }
+    val sesionActiva by viewModel.sesionActiva.collectAsStateWithLifecycle()
+    val correoAutenticado by viewModel.correoAutenticado.collectAsStateWithLifecycle()
+    val usuarioActual by viewModel.usuarioActual.collectAsStateWithLifecycle()
+    val mensaje by viewModel.mensaje.collectAsStateWithLifecycle()
 
-    var imagenUri by remember { mutableStateOf<Uri?>(null) }
-    var uriTemporal by remember { mutableStateOf<Uri?>(null) }
+    // Refresca los datos locales al entrar a la pantalla.
+    LaunchedEffect(Unit) {
+        viewModel.refrescarPerfil()
+    }
 
-    // Estados para los campos de texto
-    var nombre by remember { mutableStateOf("") }
-    var rut by remember { mutableStateOf("") }
-    var telefono by remember { mutableStateOf("") }
-    var correo by remember { mutableStateOf("") }
-
-    val lanzadorCamara = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.TakePicture()
-    ) { fotoGuardada ->
-        if (fotoGuardada) {
-            imagenUri = uriTemporal
+    // Si se cierra la sesión, lleva al login.
+    LaunchedEffect(Unit) {
+        viewModel.navegarALogin.collect {
+            onOpenAuth()
         }
     }
+
+    val fotoPerfil = usuarioActual?.fotoUri
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text(
-            text = "Registro de Empresa / Donante",
-            style = MaterialTheme.typography.headlineSmall
+        EncabezadoSeccion(
+            titulo = "Mi Perfil",
+            subtitulo = if (sesionActiva) {
+                "Datos de tu empresa o donante registrados en CORPALIV / Alba Lab."
+            } else {
+                "Consulta y actualiza los datos de tu empresa o donante."
+            }
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
+        if (!sesionActiva) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                )
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Info,
+                        contentDescription = null,
+                        modifier = Modifier.size(44.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
 
-        // Vista previa de la foto tomada
-        imagenUri?.let { uri ->
-            AsyncImage(
-                model = uri,
-                contentDescription = "Logo o Foto subida",
-                modifier = Modifier.size(130.dp)
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-        }
+                    Text(
+                        text = "No has iniciado sesión",
+                        style = MaterialTheme.typography.titleMedium
+                    )
 
-        Button(onClick = {
-            val nuevaUri = CamaraUriFactory.crearUriParaFoto(context)
-            uriTemporal = nuevaUri
-            lanzadorCamara.launch(nuevaUri)
-        }) {
-            Text(text = if (imagenUri == null) "Tomar Foto / Logo" else "Cambiar Foto")
-        }
+                    Text(
+                        text = "Inicia sesión para ver los datos de tu perfil " +
+                                "o registra tu empresa/donante si aún no tienes cuenta.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
 
-        Spacer(modifier = Modifier.height(24.dp))
-
-        // Campos de texto del formulario
-        OutlinedTextField(
-            value = nombre,
-            onValueChange = { nombre = it },
-            label = { Text("Nombre / Razón Social") },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        OutlinedTextField(
-            value = rut,
-            onValueChange = { rut = it },
-            label = { Text("RUT") },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        OutlinedTextField(
-            value = telefono,
-            onValueChange = { telefono = it },
-            label = { Text("Teléfono de Contacto") },
-            modifier = Modifier.fillMaxWidth(),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-            singleLine = true
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        OutlinedTextField(
-            value = correo,
-            onValueChange = { correo = it },
-            label = { Text("Correo Electrónico") },
-            modifier = Modifier.fillMaxWidth(),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            singleLine = true
-        )
-
-
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        OutlinedButton(
-            onClick = onOpenAuth,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Iniciar sesión / Registrarse")
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Button(
-            onClick = {
-                if (nombre.isNotBlank() && rut.isNotBlank()) {
-                    coroutineScope.launch {
-                        val nuevoUsuario = UsuarioEntity(
-                            nombre = nombre,
-                            rut = rut,
-                            telefono = telefono,
-                            correo = correo,
-                            fotoUri = imagenUri?.toString()
-                        )
-                        db.usuarioDao().insertarUsuario(nuevoUsuario)
-                        Toast.makeText(context, "Registro guardado exitosamente", Toast.LENGTH_SHORT).show()
+                    Button(
+                        onClick = onOpenAuth,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Iniciar sesión")
                     }
-                } else {
-                    Toast.makeText(context, "Por favor completa al menos Nombre y RUT", Toast.LENGTH_SHORT).show()
+
+                    OutlinedButton(
+                        onClick = onOpenRegistro,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Registrar empresa / donante")
+                    }
                 }
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(text = "Guardar Registro")
+            }
+        } else {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                )
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(120.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (!fotoPerfil.isNullOrBlank()) {
+                            AsyncImage(
+                                model = fotoPerfil,
+                                contentDescription = "Foto o logo de la empresa",
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Filled.Person,
+                                contentDescription = "Sin foto",
+                                modifier = Modifier.size(56.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = usuarioActual?.nombre
+                            ?.takeIf { it.isNotBlank() }
+                            ?: "Perfil sin completar",
+                        style = MaterialTheme.typography.titleLarge,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        shape = RoundedCornerShape(50)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(
+                                horizontal = 12.dp,
+                                vertical = 6.dp
+                            ),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.CheckCircle,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "Sesión activa",
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(Modifier.padding(vertical = 4.dp))
+
+                    FilaPerfil(
+                        etiqueta = "RUT",
+                        valor = usuarioActual?.rut.orEmpty()
+                    )
+                    FilaPerfil(
+                        etiqueta = "Teléfono",
+                        valor = usuarioActual?.telefono.orEmpty()
+                    )
+                    FilaPerfil(
+                        etiqueta = "Correo",
+                        valor = usuarioActual?.correo
+                            ?: correoAutenticado.orEmpty()
+                    )
+                }
+            }
+
+            Button(
+                onClick = onOpenRegistro,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Edit,
+                    contentDescription = null
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = if (usuarioActual == null) {
+                        "Completar datos del perfil"
+                    } else {
+                        "Editar datos del perfil"
+                    }
+                )
+            }
+
+            OutlinedButton(
+                onClick = viewModel::cerrarSesion,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Cerrar sesión")
+            }
         }
+
+        mensaje?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+
+        AvisoDatosFicticios()
+    }
+}
+
+@Composable
+private fun FilaPerfil(
+    etiqueta: String,
+    valor: String
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = etiqueta,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = valor.ifBlank { "—" },
+            style = MaterialTheme.typography.bodyLarge
+        )
     }
 }

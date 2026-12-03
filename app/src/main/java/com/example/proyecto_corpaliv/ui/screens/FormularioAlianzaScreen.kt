@@ -51,6 +51,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.proyecto_corpaliv.viewmodel.SolicitudViewModel
 import java.util.Calendar
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.platform.LocalFocusManager
 
 
 @Composable
@@ -60,6 +62,7 @@ fun FormularioAlianzaScreen(
     viewModel: SolicitudViewModel = viewModel()
 ) {
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
     val scrollState = rememberScrollState()
 
     // Estados desde el ViewModel
@@ -216,7 +219,13 @@ fun FormularioAlianzaScreen(
             onValueChange = { viewModel.onCantidadChange(it) },
             label = { Text("Cantidad estimada de trabajadores") },
             modifier = Modifier.fillMaxWidth(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Number,
+                imeAction = ImeAction.Done
+            ),
+            keyboardActions = KeyboardActions(
+                onDone = { focusManager.clearFocus() }
+            ),
             isError = cantidadError != null,
             trailingIcon = {
                 if (cantidadError != null) {

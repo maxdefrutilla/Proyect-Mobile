@@ -151,13 +151,77 @@ class ViewModelsValidationTest {
     }
 
     @Test
-    fun `registrar con password menor a 6 caracteres asigna error`() {
-        authViewModel.alternarModo(true)
-        authViewModel.onEmailChange("nuevo@corpaliv.cl")
-        authViewModel.onPasswordChange("123")
+    fun `registrarPerfil con campos vacios asigna errores de registro`() {
+        authViewModel.registrarPerfil(
+            nombre = "",
+            rut = "",
+            telefono = "",
+            correo = "",
+            password = "",
+            fotoUri = null
+        )
 
-        authViewModel.registrar()
+        val errores = authViewModel.erroresRegistro.value
 
-        assertEquals("La contraseña debe tener al menos 6 caracteres", authViewModel.error.value)
+        assertEquals("El nombre o razón social es obligatorio", errores.nombre)
+        assertEquals("El RUT es obligatorio", errores.rut)
+        assertEquals("El teléfono de contacto es obligatorio", errores.telefono)
+        assertEquals("El correo electrónico es obligatorio", errores.correo)
+        assertEquals("La contraseña es obligatoria", errores.password)
+    }
+
+    @Test
+    fun `registrarPerfil con password menor a 6 caracteres asigna error`() {
+        authViewModel.registrarPerfil(
+            nombre = "Empresa Inclusiva SpA",
+            rut = "12.345.678-9",
+            telefono = "912345678",
+            correo = "contacto@empresa.cl",
+            password = "123",
+            fotoUri = null
+        )
+
+        assertEquals(
+            "La contraseña debe tener al menos 6 caracteres",
+            authViewModel.erroresRegistro.value.password
+        )
+        assertNull(authViewModel.erroresRegistro.value.nombre)
+        assertNull(authViewModel.erroresRegistro.value.rut)
+        assertNull(authViewModel.erroresRegistro.value.telefono)
+        assertNull(authViewModel.erroresRegistro.value.correo)
+    }
+
+    @Test
+    fun `registrarPerfil con correo invalido asigna error`() {
+        authViewModel.registrarPerfil(
+            nombre = "Empresa Inclusiva SpA",
+            rut = "12.345.678-9",
+            telefono = "912345678",
+            correo = "correo-sin-arroba",
+            password = "123456",
+            fotoUri = null
+        )
+
+        assertEquals(
+            "Formato de correo no válido (ej: contacto@empresa.cl)",
+            authViewModel.erroresRegistro.value.correo
+        )
+    }
+
+    @Test
+    fun `registrarPerfil con RUT invalido asigna error`() {
+        authViewModel.registrarPerfil(
+            nombre = "Empresa Inclusiva SpA",
+            rut = "123",
+            telefono = "912345678",
+            correo = "contacto@empresa.cl",
+            password = "123456",
+            fotoUri = null
+        )
+
+        assertEquals(
+            "Formato de RUT no válido (ej: 12.345.678-9)",
+            authViewModel.erroresRegistro.value.rut
+        )
     }
 }
