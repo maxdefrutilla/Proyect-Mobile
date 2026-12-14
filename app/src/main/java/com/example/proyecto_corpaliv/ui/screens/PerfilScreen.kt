@@ -56,6 +56,7 @@ fun PerfilScreen(
     val correoAutenticado by viewModel.correoAutenticado.collectAsStateWithLifecycle()
     val usuarioActual by viewModel.usuarioActual.collectAsStateWithLifecycle()
     val mensaje by viewModel.mensaje.collectAsStateWithLifecycle()
+    val rol by viewModel.rol.collectAsStateWithLifecycle()
 
     // Refresca los datos locales al entrar a la pantalla.
     LaunchedEffect(Unit) {
@@ -217,6 +218,10 @@ fun PerfilScreen(
                         etiqueta = "Correo",
                         valor = usuarioActual?.correo
                             ?: correoAutenticado.orEmpty()
+                    )
+                    FilaPerfil(
+                        etiqueta = "Tipo de cuenta",
+                        valor = rol.orEmpty()
                     )
                 }
             }

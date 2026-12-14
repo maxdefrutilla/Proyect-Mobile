@@ -18,6 +18,8 @@ object Rutas {
     const val DETALLE_CASO = "detalle/caso/{casoId}"
     const val DETALLE_OFERTA = "detalle/oferta/{ofertaId}"
 
+    const val RECUPERAR = "recuperar"
+
     fun detallePrograma(id: String): String = "detalle/programa/$id"
 
     fun detalleCaso(id: String): String = "detalle/caso/$id"

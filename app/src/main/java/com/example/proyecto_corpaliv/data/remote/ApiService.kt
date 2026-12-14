@@ -1,5 +1,11 @@
 package com.example.proyecto_corpaliv.data.remote
 
+import com.example.proyecto_corpaliv.data.remote.dto.ForgotPasswordRequest
+import com.example.proyecto_corpaliv.data.remote.dto.ForgotPasswordResponse
+import com.example.proyecto_corpaliv.data.remote.dto.MeResponse
+import com.example.proyecto_corpaliv.data.remote.dto.RegisterRequest
+import com.example.proyecto_corpaliv.data.remote.dto.ResetPasswordRequest
+import com.example.proyecto_corpaliv.data.remote.dto.ResetPasswordResponse
 import com.example.proyecto_corpaliv.data.remote.dto.LoginRequest
 import com.example.proyecto_corpaliv.data.remote.dto.LoginResponse
 import com.example.proyecto_corpaliv.data.remote.dto.ProductoDto
@@ -65,5 +71,14 @@ interface ApiService {
     suspend fun login(@Body credenciales: LoginRequest): Response<LoginResponse>
 
     @POST("auth/register")
-    suspend fun register(@Body credenciales: LoginRequest): Response<RegisterResponse>
+    suspend fun register(@Body datos: RegisterRequest): Response<RegisterResponse>
+
+    @GET("auth/me")
+    suspend fun me(): Response<MeResponse>
+
+    @POST("auth/forgot-password")
+    suspend fun forgotPassword(@Body datos: ForgotPasswordRequest): Response<ForgotPasswordResponse>
+
+    @POST("auth/reset-password")
+    suspend fun resetPassword(@Body datos: ResetPasswordRequest): Response<ResetPasswordResponse>
 }

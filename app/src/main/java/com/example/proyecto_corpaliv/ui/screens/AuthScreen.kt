@@ -47,6 +47,7 @@ import com.example.proyecto_corpaliv.viewmodel.AuthViewModel
 fun AuthScreen(
     onOpenPerfil: () -> Unit,
     onOpenRegistro: () -> Unit,
+    onOpenRecuperar: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: AuthViewModel = viewModel()
 ) {
@@ -189,6 +190,13 @@ fun AuthScreen(
                 } else {
                     Text("Iniciar sesión")
                 }
+            }
+
+            TextButton(
+                onClick = onOpenRecuperar,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("¿Olvidaste tu contraseña?")
             }
 
             TextButton(

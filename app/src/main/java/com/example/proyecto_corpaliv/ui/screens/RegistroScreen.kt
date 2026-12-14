@@ -57,6 +57,8 @@ import coil.compose.AsyncImage
 import com.example.proyecto_corpaliv.CamaraUriFactory
 import com.example.proyecto_corpaliv.ui.components.AvisoDatosFicticios
 import com.example.proyecto_corpaliv.viewmodel.AuthViewModel
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.RadioButton
 
 @Composable
 fun RegistroScreen(
@@ -70,6 +72,7 @@ fun RegistroScreen(
     val nombre by viewModel.nombreRegistro.collectAsStateWithLifecycle()
     val rut by viewModel.rutRegistro.collectAsStateWithLifecycle()
     val telefono by viewModel.telefonoRegistro.collectAsStateWithLifecycle()
+    val rolRegistro by viewModel.rolRegistro.collectAsStateWithLifecycle()
     val correo by viewModel.correoRegistro.collectAsStateWithLifecycle()
     val password by viewModel.passwordRegistro.collectAsStateWithLifecycle()
     val fotoUri by viewModel.fotoUriRegistro.collectAsStateWithLifecycle()
@@ -136,7 +139,7 @@ fun RegistroScreen(
             text = when {
                 sesionActiva && usuarioActual != null -> "Editar datos del perfil"
                 sesionActiva -> "Completar datos del perfil"
-                else -> "Registro de Empresa / Donante"
+                else -> "Crear cuenta"
             },
             style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.primary
@@ -147,8 +150,8 @@ fun RegistroScreen(
                 "Actualiza los datos locales de tu empresa o donante. " +
                         "No necesitas volver a ingresar tu contraseña."
             } else {
-                "Crea tu cuenta de empresa o donante para gestionar " +
-                        "alianzas con CORPALIV / Alba Lab."
+                "Crea tu cuenta como Empresa, Donante o Voluntario para " +
+                        "gestionar alianzas y programas de CORPALIV / Alba Lab."
             },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -362,6 +365,33 @@ fun RegistroScreen(
                 }
             )
         )
+
+        if (!sesionActiva) {
+            Text(
+                text = "Tipo de cuenta",
+                style = MaterialTheme.typography.titleSmall
+            )
+
+            AuthViewModel.ROLES_PUBLICOS.forEach { rol ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectable(
+                            selected = rolRegistro == rol,
+                            onClick = { viewModel.onRolChange(rol) }
+                        )
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(
+                        selected = rolRegistro == rol,
+                        onClick = { viewModel.onRolChange(rol) }
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(rol)
+                }
+            }
+        }
 
         if (!sesionActiva) {
             OutlinedTextField(

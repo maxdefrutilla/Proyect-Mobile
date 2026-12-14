@@ -55,6 +55,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.compose.runtime.LaunchedEffect
+import com.example.proyecto_corpaliv.ui.screens.RecuperarPasswordScreen
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -68,15 +70,27 @@ fun CorpalivApp(
     val catalogoViewModel: CatalogoViewModel = viewModel()
     // Compartido entre AuthScreen, RegistroScreen y PerfilScreen.
     val authViewModel: AuthViewModel = viewModel()
+
+    // Si el token vence o hay 401/403, se cierra sesión y se vuelve al login
+    // desde cualquier pantalla (no solo desde Perfil).
+    LaunchedEffect(Unit) {
+        authViewModel.navegarALogin.collect {
+            navController.navigate(Rutas.AUTH) {
+                launchSingleTop = true
+            }
+        }
+    }
     val mostrarBarraInferior = !Rutas.esDetalle(rutaActual) &&
             rutaActual != Rutas.CONTACTO &&
             rutaActual != Rutas.SOLICITUDES &&
-            rutaActual != Rutas.REGISTRO
+            rutaActual != Rutas.REGISTRO &&
+            rutaActual != Rutas.RECUPERAR
 
     val mostrarRetroceso = Rutas.esDetalle(rutaActual) ||
             rutaActual == Rutas.CONTACTO ||
             rutaActual == Rutas.SOLICITUDES ||
-            rutaActual == Rutas.REGISTRO
+            rutaActual == Rutas.REGISTRO ||
+            rutaActual == Rutas.RECUPERAR
     var menuCuentaAbierto by remember { mutableStateOf(false) }
 
     val navegarDesdeMenu: (String) -> Unit = { ruta ->
@@ -203,7 +217,23 @@ fun CorpalivApp(
                             launchSingleTop = true
                         }
                     },
+                    onOpenRecuperar = {
+                        navController.navigate(Rutas.RECUPERAR) {
+                            launchSingleTop = true
+                        }
+                    },
                     viewModel = authViewModel
+                )
+            }
+
+            composable(Rutas.RECUPERAR) {
+                RecuperarPasswordScreen(
+                    onVolverLogin = {
+                        navController.navigate(Rutas.AUTH) {
+                            popUpTo(Rutas.RECUPERAR) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
                 )
             }
 
@@ -316,6 +346,7 @@ private fun tituloDeRuta(ruta: String?): String = when {
     ruta == Rutas.CATALOGO -> "Catálogo"
     ruta == Rutas.CONTACTO -> "Vinculación empresarial"
     ruta == Rutas.SOLICITUDES -> "Solicitudes enviadas"
+    ruta == Rutas.RECUPERAR -> "Recuperar contraseña"
     ruta.startsWith("detalle/programa") -> "Detalle del programa"
     ruta.startsWith("detalle/caso") -> "Caso de impacto"
     ruta.startsWith("detalle/oferta") -> "Detalle de la oferta"

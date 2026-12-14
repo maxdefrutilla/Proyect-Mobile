@@ -1,7 +1,8 @@
 package com.example.proyecto_corpaliv.viewmodel
 
 import android.app.Application
-import android.content.Context
+import com.example.proyecto_corpaliv.data.local.SessionManager
+import com.example.proyecto_corpaliv.data.remote.ApiException
 import android.util.Patterns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -35,10 +36,7 @@ data class RegistroErrores(
 
 class AuthViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val preferencias = application.getSharedPreferences(
-        "corpaliv_auth",
-        Context.MODE_PRIVATE
-    )
+    private val session = SessionManager.also { it.init(application) }
     private val repository = AuthRepository()
     private val usuarioDao: UsuarioDao =
         AppDatabase.getDatabase(application).usuarioDao()
@@ -46,29 +44,26 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     // ---------------------------------------------------------------------
     // Login
     // ---------------------------------------------------------------------
-    private val _email = MutableStateFlow(
-        preferencias.getString(CLAVE_CORREO, "").orEmpty()
-    )
+    private val _email = MutableStateFlow(session.correo.orEmpty())
     val email: StateFlow<String> = _email.asStateFlow()
 
     private val _password = MutableStateFlow("")
     val password: StateFlow<String> = _password.asStateFlow()
 
-    private val _token = MutableStateFlow(
-        preferencias.getString(CLAVE_TOKEN, null)
-    )
+    private val _token = MutableStateFlow(session.token)
     val token: StateFlow<String?> = _token.asStateFlow()
 
-    private val _correoAutenticado = MutableStateFlow(
-        preferencias.getString(CLAVE_CORREO, null)
-    )
+    private val _rol = MutableStateFlow(session.rol)
+    val rol: StateFlow<String?> = _rol.asStateFlow()
+
+    private val _correoAutenticado = MutableStateFlow(session.correo)
     val correoAutenticado: StateFlow<String?> = _correoAutenticado.asStateFlow()
 
-    private val _sesionActiva = MutableStateFlow(
-        !preferencias.getString(CLAVE_TOKEN, null).isNullOrBlank() &&
-            !preferencias.getString(CLAVE_CORREO, null).isNullOrBlank()
-    )
+    private val _sesionActiva = MutableStateFlow(session.haySesion)
     val sesionActiva: StateFlow<Boolean> = _sesionActiva.asStateFlow()
+
+    private val _validandoSesion = MutableStateFlow(false)
+    val validandoSesion: StateFlow<Boolean> = _validandoSesion.asStateFlow()
 
     private val _usuarioActual = MutableStateFlow<UsuarioEntity?>(null)
     val usuarioActual: StateFlow<UsuarioEntity?> = _usuarioActual.asStateFlow()
@@ -98,6 +93,10 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     val correoRegistro: StateFlow<String> = _correoRegistro.asStateFlow()
 
     private val _passwordRegistro = MutableStateFlow("")
+
+    private val _rolRegistro = MutableStateFlow(ROLES_PUBLICOS.first())
+    val rolRegistro: StateFlow<String> = _rolRegistro.asStateFlow()
+
     val passwordRegistro: StateFlow<String> = _passwordRegistro.asStateFlow()
 
     private val _fotoUriRegistro = MutableStateFlow<String?>(null)
@@ -116,9 +115,7 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     val navegarALogin: SharedFlow<Unit> = _navegarALogin.asSharedFlow()
 
     init {
-        if (_sesionActiva.value) {
-            refrescarPerfil()
-        }
+        validarSesionGuardada()
     }
 
     // ---------------------------------------------------------------------
@@ -134,6 +131,14 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         limpiarMensajes()
     }
 
+    fun onRolChange(rol: String) {
+        // Whitelist: ADMIN nunca se puede seleccionar desde la app.
+        if (rol in ROLES_PUBLICOS) {
+            _rolRegistro.value = rol
+            limpiarMensajes()
+        }
+    }
+
     fun iniciarSesion() {
         if (!validarLogin()) return
 
@@ -143,18 +148,31 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val correo = _email.value.trim()
                 val respuesta = repository.login(correo, _password.value)
-                val tokenRecibido = respuesta.token
 
-                if (respuesta.status.equals("ok", ignoreCase = true) &&
-                    !tokenRecibido.isNullOrBlank()
+                // Requisito: validar status == "ok", no solo el HTTP 200.
+                if (!respuesta.status.equals("ok", ignoreCase = true) ||
+                    respuesta.token.isNullOrBlank()
                 ) {
-                    guardarSesion(correo, tokenRecibido)
-                    cargarPerfilLocal(correo)
-                    _password.value = ""
-                    _mensaje.value = "Sesión iniciada correctamente"
-                    _navegarAPerfil.emit(Unit)
-                } else {
-                    _error.value = "Credenciales inválidas"
+                    _error.value = "Correo o contraseña incorrectos"
+                    return@launch
+                }
+
+                val tokenRecibido = respuesta.token
+                guardarSesion(correo.trim(), tokenRecibido, _rolRegistro.value)
+
+                // El login del backend no devuelve el rol: lo obtenemos de /auth/me.
+                actualizarRolDesdeServidor(correo)
+
+                cargarPerfilLocal(correo)
+                _password.value = ""
+                _mensaje.value = "Sesión iniciada correctamente"
+                _navegarAPerfil.emit(Unit)
+            } catch (e: ApiException) {
+                _error.value = when (e.codigo) {
+                    401 -> "Correo o contraseña incorrectos"
+                    403 -> "No tienes permisos para iniciar sesión"
+                    404 -> "Servicio de autenticación no encontrado"
+                    else -> e.message ?: "No se pudo iniciar sesión"
                 }
             } catch (e: Exception) {
                 _error.value = e.message ?: "No se pudo conectar con el servidor"
@@ -225,7 +243,11 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
             _mensaje.value = null
             try {
                 if (!esEdicion) {
-                    repository.registrar(correo.trim(), password)
+                    repository.registrar(
+                        email = correo.trim(),
+                        password = password,
+                        rol = _rolRegistro.value
+                    )
 
                     val login = repository.login(correo.trim(), password)
                     val tokenRecibido = login.token
@@ -238,7 +260,8 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                         return@launch
                     }
 
-                    guardarSesion(correo.trim(), tokenRecibido)
+                    guardarSesion(correo.trim(), tokenRecibido, _rolRegistro.value)
+                    actualizarRolDesdeServidor(correo.trim())
                 }
 
                 guardarDatosLocalesPerfil(
@@ -256,6 +279,8 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
                     "Registro exitoso"
                 }
                 _navegarAPerfil.emit(Unit)
+            } catch (e: ApiException) {
+                _error.value = e.message ?: "No se pudo completar el registro"
             } catch (e: Exception) {
                 _error.value = e.message ?: "No se pudo completar el registro"
             } finally {
@@ -293,9 +318,10 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         _correoAutenticado.value = guardado.correo
 
         if (_sesionActiva.value) {
-            preferencias.edit()
-                .putString(CLAVE_CORREO, guardado.correo)
-                .apply()
+            val token = _token.value
+            if (!token.isNullOrBlank()) {
+                session.guardar(token, _rol.value, guardado.correo)
+            }
             _email.value = guardado.correo
         }
 
@@ -312,6 +338,82 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             cargarPerfilLocal(correo)
         }
+    }
+
+    /**
+     * Al abrir la app: si hay token guardado, lo valida con GET /auth/me.
+     * - 200: refresca correo y rol.
+     * - 401/403: cierra la sesión y vuelve al login.
+     * - Sin red: conserva la sesión local.
+     */
+    private fun validarSesionGuardada() {
+        val tokenGuardado = session.token
+        if (tokenGuardado.isNullOrBlank()) {
+            _sesionActiva.value = false
+            return
+        }
+
+        viewModelScope.launch {
+            _validandoSesion.value = true
+            try {
+                val me = repository.me()
+
+                _token.value = tokenGuardado
+                _sesionActiva.value = true
+                _rol.value = me.role ?: session.rol
+                _correoAutenticado.value = me.email ?: session.correo
+
+                val correo = _correoAutenticado.value
+                if (!correo.isNullOrBlank()) {
+                    session.guardar(tokenGuardado, _rol.value, correo)
+                    _email.value = correo
+                    cargarPerfilLocal(correo)
+                }
+            } catch (e: ApiException) {
+                when (e.codigo) {
+                    401, 403 -> sesionExpirada()
+                    else -> _error.value = e.message
+                }
+            } catch (e: Exception) {
+                _error.value = "No se pudo validar la sesión (sin conexión)."
+            } finally {
+                _validandoSesion.value = false
+            }
+        }
+    }
+
+    /**
+     * Completa correo/rol desde /auth/me después de un login o registro.
+     * Si el token fuera rechazado, cierra la sesión.
+     */
+    private suspend fun actualizarRolDesdeServidor(correo: String) {
+        try {
+            val me = repository.me()
+            _rol.value = me.role
+            session.actualizarRol(me.role)
+
+            val correoServidor = me.email
+            if (!correoServidor.isNullOrBlank()) {
+                _correoAutenticado.value = correoServidor
+                _email.value = correoServidor
+
+                val token = _token.value
+                if (!token.isNullOrBlank()) {
+                    session.guardar(token, me.role, correoServidor)
+                }
+            }
+        } catch (e: ApiException) {
+            if (e.codigo == 401 || e.codigo == 403) {
+                sesionExpirada()
+            }
+        } catch (_: Exception) {
+            // Sin conexión: se mantiene la sesión guardada y se reintenta al abrir.
+        }
+    }
+
+    private fun sesionExpirada() {
+        cerrarSesion()
+        _mensaje.value = "Tu sesión expiró. Inicia sesión nuevamente."
     }
 
     private suspend fun cargarPerfilLocal(correo: String) {
@@ -333,18 +435,18 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun cerrarSesion() {
-        preferencias.edit()
-            .remove(CLAVE_TOKEN)
-            .remove(CLAVE_CORREO)
-            .apply()
+        session.limpiar()
 
         _token.value = null
+        _rol.value = null
         _correoAutenticado.value = null
         _sesionActiva.value = false
+        _validandoSesion.value = false
         _usuarioActual.value = null
         _password.value = ""
         _error.value = null
         _erroresRegistro.value = RegistroErrores()
+        _rolRegistro.value = ROLES_PUBLICOS.first()
         limpiarFormularioRegistro()
         _mensaje.value = "Sesión cerrada"
         _navegarALogin.tryEmit(Unit)
@@ -368,13 +470,11 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         _erroresRegistro.value = RegistroErrores()
     }
 
-    private fun guardarSesion(correo: String, token: String) {
-        preferencias.edit()
-            .putString(CLAVE_TOKEN, token)
-            .putString(CLAVE_CORREO, correo)
-            .apply()
+    private fun guardarSesion(correo: String, token: String, rol: String?) {
+        session.guardar(token, rol, correo)
 
         _token.value = token
+        _rol.value = rol
         _correoAutenticado.value = correo
         _email.value = correo
         _sesionActiva.value = true
@@ -470,9 +570,8 @@ class AuthViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    private companion object {
-        const val CLAVE_TOKEN = "jwt_token"
-        const val CLAVE_CORREO = "correo_sesion"
+    companion object {
+        val ROLES_PUBLICOS = listOf("EMPRESA", "DONANTE", "VOLUNTARIO")
         val RUT_REGEX = Regex("^\\d{1,2}\\.?\\d{3}\\.?\\d{3}-?[0-9kK]$")
     }
 }
