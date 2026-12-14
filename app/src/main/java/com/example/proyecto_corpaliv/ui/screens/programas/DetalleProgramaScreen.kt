@@ -43,7 +43,8 @@ import com.example.proyecto_corpaliv.ui.components.IconosContenido
 fun DetalleProgramaScreen(
     programa: ProgramaInclusional?,
     onContactar: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    rol: String? = null
 ) {
     if (programa == null) {
         EstadoVacio(
@@ -151,11 +152,27 @@ fun DetalleProgramaScreen(
         }
 
         Spacer(Modifier.height(22.dp))
+        val esEmpresa = rol == "EMPRESA" || rol == "ADMIN"
+        val textoBoton = when {
+            esEmpresa -> "Quiero participar de este programa"
+            rol == "VOLUNTARIO" -> "Postular como voluntario"
+            rol == "DONANTE" -> "Ofrecer apoyo a este programa"
+            else -> "Postular / participar"
+        }
         Button(
             onClick = onContactar,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Quiero participar de este programa")
+            Text(textoBoton)
+        }
+        if (!esEmpresa) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Como ${rol ?: "visitante"} puedes enviar una postulación de voluntariado o donación. " +
+                    "La solicitud formal de alianza es solo para cuentas EMPRESA.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
         Spacer(Modifier.height(8.dp))
     }

@@ -34,15 +34,21 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.proyecto_corpaliv.data.remote.dto.PostulacionDto
 import com.example.proyecto_corpaliv.data.remote.dto.SolicitudDto
 import com.example.proyecto_corpaliv.ui.components.DatoConIcono
 import com.example.proyecto_corpaliv.ui.components.EncabezadoSeccion
@@ -53,14 +59,27 @@ import com.example.proyecto_corpaliv.viewmodel.SolicitudViewModel
 @Composable
 fun SolicitudesScreen(
     modifier: Modifier = Modifier,
-    viewModel: SolicitudViewModel = viewModel()
+    viewModel: SolicitudViewModel = viewModel(),
+    esAdmin: Boolean = false,
+    rol: String? = null
 ) {
     val solicitudes by viewModel.listaSolicitudes.collectAsStateWithLifecycle()
+    val postulaciones by viewModel.listaPostulaciones.collectAsStateWithLifecycle()
     val cargando by viewModel.cargando.collectAsStateWithLifecycle()
     val error by viewModel.error.collectAsStateWithLifecycle()
+    val errorPostulaciones by viewModel.errorPostulaciones.collectAsStateWithLifecycle()
 
-    // GET al entrar a la pantalla. El botón de actualizar permite volver a consultar.
-    LaunchedEffect(Unit) { viewModel.cargarSolicitudes() }
+    val puedeVerAlianzas = esAdmin || rol == "EMPRESA"
+    val puedeVerPostulaciones = esAdmin || rol == "VOLUNTARIO" || rol == "DONANTE"
+
+    var pestana by remember { mutableStateOf(if (puedeVerAlianzas) 0 else 1) }
+
+    // GET al entrar. Recarga ambos endpoints; un 403 en uno no borra el otro listado.
+    LaunchedEffect(Unit) { viewModel.cargarTodo() }
+
+    val mostrandoAlianzas = pestana == 0
+    val cantidadVisible = if (mostrandoAlianzas) solicitudes.size else postulaciones.size
+    val errorVisible = if (mostrandoAlianzas) error else errorPostulaciones
 
     Column(
         modifier = modifier
@@ -71,11 +90,11 @@ fun SolicitudesScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     EncabezadoSeccion(
-                        titulo = "Solicitudes enviadas",
+                        titulo = "Solicitudes y postulaciones",
                         subtitulo = "Registros obtenidos en tiempo real desde el microservicio."
                     )
                 }
-                IconButton(onClick = { viewModel.cargarSolicitudes() }) {
+                IconButton(onClick = { viewModel.cargarTodo() }) {
                     Icon(
                         imageVector = Icons.Filled.Refresh,
                         contentDescription = "Actualizar lista"
@@ -83,21 +102,41 @@ fun SolicitudesScreen(
                 }
             }
 
+            if (puedeVerAlianzas && puedeVerPostulaciones) {
+                Spacer(Modifier.height(10.dp))
+                PrimaryTabRow(selectedTabIndex = pestana) {
+                    if (puedeVerAlianzas) {
+                        Tab(
+                            selected = pestana == 0,
+                            onClick = { pestana = 0 },
+                            text = { Text("Alianzas (${solicitudes.size})") }
+                        )
+                    }
+                    if (puedeVerPostulaciones) {
+                        Tab(
+                            selected = pestana == 1,
+                            onClick = { pestana = 1 },
+                            text = { Text("Postulaciones (${postulaciones.size})") }
+                        )
+                    }
+                }
+            }
+
             Spacer(Modifier.height(8.dp))
             Text(
-                text = if (solicitudes.size == 1) {
-                    "1 solicitud registrada"
+                text = if (cantidadVisible == 1) {
+                    "1 registro"
                 } else {
-                    "${solicitudes.size} solicitudes registradas"
+                    "$cantidadVisible registros"
                 },
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary
             )
 
-            if (error != null) {
+            if (errorVisible != null) {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = error.orEmpty(),
+                    text = errorVisible.orEmpty(),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error
                 )
@@ -105,7 +144,7 @@ fun SolicitudesScreen(
         }
 
         when {
-            cargando && solicitudes.isEmpty() -> {
+            cargando && cantidadVisible == 0 -> {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
@@ -114,14 +153,19 @@ fun SolicitudesScreen(
                 }
             }
 
-            solicitudes.isEmpty() -> {
+            cantidadVisible == 0 -> {
                 EstadoVacio(
-                    mensaje = "No hay solicitudes en el servidor. Envía una desde el " +
-                        "formulario de vinculación y vuelve a esta pantalla."
+                    mensaje = if (mostrandoAlianzas) {
+                        "No hay solicitudes de alianza en el servidor. Envía una desde el " +
+                            "formulario de vinculación y vuelve a esta pantalla."
+                    } else {
+                        "No hay postulaciones en el servidor. Envía una desde el " +
+                            "formulario de voluntariado o donación y vuelve a esta pantalla."
+                    }
                 )
             }
 
-            else -> {
+            mostrandoAlianzas -> {
                 LazyColumn(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -132,9 +176,34 @@ fun SolicitudesScreen(
                     ) { solicitud ->
                         TarjetaSolicitud(
                             solicitud = solicitud,
+                            mostrarAccionesAdmin = esAdmin,
                             onAprobar = { viewModel.cambiarEstado(solicitud, "APROBADA") },
                             onRechazar = { viewModel.cambiarEstado(solicitud, "RECHAZADA") },
                             onEliminar = { viewModel.eliminarSolicitud(solicitud) },
+                            modifier = Modifier.animateItem()
+                        )
+                    }
+                }
+            }
+
+            else -> {
+                LazyColumn(
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(
+                        items = postulaciones,
+                        key = { postulacion -> postulacion.id ?: 0L }
+                    ) { postulacion ->
+                        TarjetaPostulacion(
+                            postulacion = postulacion,
+                            mostrarAccionesAdmin = esAdmin,
+                            onAprobar = {
+                                viewModel.cambiarEstadoPostulacion(postulacion, "APROBADA")
+                            },
+                            onRechazar = {
+                                viewModel.cambiarEstadoPostulacion(postulacion, "RECHAZADA")
+                            },
                             modifier = Modifier.animateItem()
                         )
                     }
@@ -150,6 +219,7 @@ fun SolicitudesScreen(
 @Composable
 private fun TarjetaSolicitud(
     solicitud: SolicitudDto,
+    mostrarAccionesAdmin: Boolean,
     onAprobar: () -> Unit,
     onRechazar: () -> Unit,
     onEliminar: () -> Unit,
@@ -219,50 +289,163 @@ private fun TarjetaSolicitud(
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedButton(
-                    onClick = onAprobar,
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = MaterialTheme.colorScheme.primary
-                    )
+            if (mostrarAccionesAdmin) {
+                Spacer(Modifier.height(14.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.Check,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text("Aprobar")
-                }
+                    OutlinedButton(
+                        onClick = onAprobar,
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = MaterialTheme.colorScheme.primary
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text("Aprobar")
+                    }
 
-                OutlinedButton(
-                    onClick = onRechazar,
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error
-                    )
+                    OutlinedButton(
+                        onClick = onRechazar,
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = MaterialTheme.colorScheme.error
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text("Rechazar")
+                    }
+
+                    IconButton(onClick = onEliminar) {
+                        Icon(
+                            imageVector = Icons.Filled.Delete,
+                            contentDescription = "Eliminar solicitud",
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Tarjeta con los datos de una postulación de voluntariado/donación.
+ * ADMIN puede aprobar o rechazar mediante PUT /api/postulaciones/{id}.
+ */
+@Composable
+private fun TarjetaPostulacion(
+    postulacion: PostulacionDto,
+    mostrarAccionesAdmin: Boolean,
+    onAprobar: () -> Unit,
+    onRechazar: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            contentColor = MaterialTheme.colorScheme.onSurface
+        )
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = postulacion.nombre,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.Close,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
+                    Text(
+                        text = "#${postulacion.id ?: "?"}",
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                     )
-                    Spacer(Modifier.width(4.dp))
-                    Text("Rechazar")
                 }
+            }
 
-                IconButton(onClick = onEliminar) {
-                    Icon(
-                        imageVector = Icons.Filled.Delete,
-                        contentDescription = "Eliminar solicitud",
-                        tint = MaterialTheme.colorScheme.error
-                    )
+            Spacer(Modifier.height(8.dp))
+            EtiquetaEstado(estado = postulacion.estado)
+
+            Spacer(Modifier.height(12.dp))
+            DatoConIcono(icono = Icons.Filled.Email, texto = postulacion.emailContacto)
+            Spacer(Modifier.height(6.dp))
+            DatoConIcono(icono = Icons.Filled.Phone, texto = postulacion.telefono)
+            Spacer(Modifier.height(6.dp))
+            DatoConIcono(
+                icono = Icons.Filled.Groups,
+                texto = "${postulacion.cantidad} personas / ítems"
+            )
+            Spacer(Modifier.height(6.dp))
+            DatoConIcono(
+                icono = Icons.Filled.DateRange,
+                texto = "Disponible: ${postulacion.fechaDisponible}"
+            )
+
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = "Tipo: ${postulacion.tipo} · " +
+                    if (postulacion.requiereOrientacion) "Requiere orientación"
+                    else "Sin orientación requerida",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.tertiary
+            )
+
+            if (mostrarAccionesAdmin) {
+                Spacer(Modifier.height(14.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onAprobar,
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = MaterialTheme.colorScheme.primary
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text("Aprobar")
+                    }
+
+                    OutlinedButton(
+                        onClick = onRechazar,
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = MaterialTheme.colorScheme.error
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text("Rechazar")
+                    }
                 }
             }
         }

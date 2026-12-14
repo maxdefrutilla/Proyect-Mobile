@@ -43,7 +43,8 @@ fun DetalleOfertaScreen(
     ofertaId: String,
     onContactar: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: CatalogoViewModel = viewModel()
+    viewModel: CatalogoViewModel = viewModel(),
+    rol: String? = null
 ) {
     val ofertas by viewModel.resultados.collectAsStateWithLifecycle()
     val oferta = ofertas.firstOrNull { it.id == ofertaId } ?: viewModel.ofertaFallback(ofertaId)
@@ -153,11 +154,27 @@ fun DetalleOfertaScreen(
         )
 
         Spacer(Modifier.height(22.dp))
+        val esEmpresa = rol == "EMPRESA" || rol == "ADMIN"
+        val textoBoton = when {
+            esEmpresa -> "Solicitar información"
+            rol == "VOLUNTARIO" -> "Postular como voluntario"
+            rol == "DONANTE" -> "Ofrecer una donación"
+            else -> "Consultar / participar"
+        }
         Button(
             onClick = onContactar,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("Solicitar información")
+            Text(textoBoton)
+        }
+        if (!esEmpresa) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Como ${rol ?: "visitante"} puedes enviar una postulación de voluntariado o donación. " +
+                    "La solicitud formal de alianza es solo para cuentas EMPRESA.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
         Spacer(Modifier.height(8.dp))
     }

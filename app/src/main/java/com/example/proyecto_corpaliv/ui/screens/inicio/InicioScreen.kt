@@ -57,7 +57,8 @@ fun InicioScreen(
     onAbrirContacto: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: InicioViewModel = viewModel(),
-    noticiasViewModel: NoticiasViewModel = viewModel()
+    noticiasViewModel: NoticiasViewModel = viewModel(),
+    rol: String? = null
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
     val articulo by noticiasViewModel.articulo.collectAsStateWithLifecycle()
@@ -254,6 +255,13 @@ fun InicioScreen(
         }
 
         item(key = "cta") {
+            val esEmpresa = rol == "EMPRESA" || rol == "ADMIN"
+            val textoBoton = when {
+                esEmpresa -> "Ir al formulario de alianza"
+                rol == "VOLUNTARIO" -> "Postular como voluntario"
+                rol == "DONANTE" -> "Ofrecer una donación"
+                else -> "Postular / participar"
+            }
             Card(
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -262,13 +270,17 @@ fun InicioScreen(
             ) {
                 Column(Modifier.padding(20.dp)) {
                     Text(
-                        text = "¿Te interesa una alianza?",
+                        text = if (esEmpresa) "¿Te interesa una alianza?" else "¿Quieres participar?",
                         style = MaterialTheme.typography.titleLarge
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "Completa el formulario de vinculación y nuestro equipo te " +
-                            "contactará para avanzar.",
+                        text = if (esEmpresa) {
+                            "Completa el formulario de vinculación y nuestro equipo te contactará para avanzar."
+                        } else {
+                            "Postula como voluntario/a o ofrece una donación. Nuestro equipo te contactará " +
+                                "para coordinar. La solicitud formal de alianza es solo para EMPRESA."
+                        },
                         style = MaterialTheme.typography.bodyMedium
                     )
                     Spacer(Modifier.height(14.dp))
@@ -282,7 +294,7 @@ fun InicioScreen(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text("Ir al formulario de alianza")
+                        Text(textoBoton)
                     }
                 }
             }

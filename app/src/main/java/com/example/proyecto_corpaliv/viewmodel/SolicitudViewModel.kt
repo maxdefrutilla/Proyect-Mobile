@@ -6,6 +6,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.proyecto_corpaliv.data.local.AppDatabase
 import com.example.proyecto_corpaliv.data.model.SolicitudAlianza
+import com.example.proyecto_corpaliv.data.remote.ApiException
+import com.example.proyecto_corpaliv.data.remote.dto.PostulacionDto
 import com.example.proyecto_corpaliv.data.remote.dto.SolicitudDto
 import com.example.proyecto_corpaliv.data.repository.SolicitudRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,11 +28,17 @@ class SolicitudViewModel(application: Application) : AndroidViewModel(applicatio
     private val _listaSolicitudes = MutableStateFlow<List<SolicitudDto>>(emptyList())
     val listaSolicitudes: StateFlow<List<SolicitudDto>> = _listaSolicitudes.asStateFlow()
 
+    private val _listaPostulaciones = MutableStateFlow<List<PostulacionDto>>(emptyList())
+    val listaPostulaciones: StateFlow<List<PostulacionDto>> = _listaPostulaciones.asStateFlow()
+
     private val _cargando = MutableStateFlow(false)
     val cargando: StateFlow<Boolean> = _cargando.asStateFlow()
 
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
+
+    private val _errorPostulaciones = MutableStateFlow<String?>(null)
+    val errorPostulaciones: StateFlow<String?> = _errorPostulaciones.asStateFlow()
 
     // --- Estado del formulario ---
 
@@ -186,10 +194,72 @@ class SolicitudViewModel(application: Application) : AndroidViewModel(applicatio
                 guardarCopiaLocal(solicitud)
                 _guardadoExitoso.value = true
                 limpiarFormulario()
+            } catch (e: ApiException) {
+                guardarCopiaLocal(solicitud)
+                _error.value = when (e.codigo) {
+                    401 -> "Tu sesión venció. Vuelve a iniciar sesión para enviar la solicitud."
+                    403 -> "Tu cuenta no tiene permiso para enviar solicitudes de alianza."
+                    else -> "No se pudo enviar la solicitud (HTTP ${e.codigo}). " +
+                        "Se guardó una copia en el dispositivo."
+                }
             } catch (e: Exception) {
                 guardarCopiaLocal(solicitud)
                 _error.value = "No se pudo conectar con el servidor. " +
                     "La solicitud quedó guardada en el dispositivo."
+            }
+        }
+    }
+
+    /**
+     * Envía una postulación de voluntariado/donación a POST /api/postulaciones.
+     * El backend decide emailContacto y tipo desde el JWT; aquí solo se prepara el body.
+     */
+    fun guardarPostulacion(rol: String?) {
+        if (!validarFormulario()) return
+
+        viewModelScope.launch {
+            _error.value = null
+
+            val postulacion = PostulacionDto(
+                nombre = _nombreEmpresa.value.trim(),
+                emailContacto = _emailContacto.value.trim(),
+                telefono = _telefono.value.trim(),
+                cantidad = _cantidadTrabajadores.value.toInt(),
+                fechaDisponible = _fechaReunion.value,
+                requiereOrientacion = _requiereCapacitacion.value,
+                aceptaTerminos = _aceptaTerminos.value,
+                tipo = if (rol == "DONANTE") "DONANTE" else "VOLUNTARIO"
+            )
+
+            // Copia de respaldo con el formato que ya usa Room.
+            val copiaLocal = SolicitudDto(
+                nombreEmpresa = postulacion.nombre,
+                emailContacto = postulacion.emailContacto,
+                telefono = postulacion.telefono,
+                cantidadTrabajadores = postulacion.cantidad,
+                fechaReunion = postulacion.fechaDisponible,
+                requiereCapacitacion = postulacion.requiereOrientacion,
+                aceptaTerminos = postulacion.aceptaTerminos,
+                estado = "PENDIENTE"
+            )
+
+            try {
+                repository.crearPostulacionRemota(postulacion)
+                guardarCopiaLocal(copiaLocal)
+                _guardadoExitoso.value = true
+                limpiarFormulario()
+            } catch (e: ApiException) {
+                guardarCopiaLocal(copiaLocal)
+                _error.value = when (e.codigo) {
+                    401 -> "Tu sesión venció. Vuelve a iniciar sesión para enviar la postulación."
+                    403 -> "Tu cuenta no tiene permiso para enviar postulaciones."
+                    else -> "No se pudo enviar la postulación (HTTP ${e.codigo}). " +
+                        "Se guardó una copia en el dispositivo."
+                }
+            } catch (e: Exception) {
+                guardarCopiaLocal(copiaLocal)
+                _error.value = "No se pudo conectar con el servidor. " +
+                    "La postulación quedó guardada en el dispositivo."
             }
         }
     }
@@ -210,21 +280,47 @@ class SolicitudViewModel(application: Application) : AndroidViewModel(applicatio
 
     // --- Operaciones de red para el listado ---
 
-    /** GET /api/solicitudes: recarga la lista desde el microservicio. */
-    fun cargarSolicitudes() {
+    /** Recarga ambos listados: alianzas y postulaciones. */
+    fun cargarTodo() {
         viewModelScope.launch { refrescar() }
+    }
+
+    /** Alias conservado para pantallas que solo piden solicitudes. */
+    fun cargarSolicitudes() = cargarTodo()
+
+    /** GET /api/postulaciones: recarga solo las postulaciones. */
+    fun cargarPostulaciones() {
+        viewModelScope.launch { refrescarPostulaciones() }
+    }
+
+    private suspend fun refrescarPostulaciones() {
+        _cargando.value = true
+        _errorPostulaciones.value = null
+        try {
+            _listaPostulaciones.value = repository.listarPostulacionesRemotas()
+        } catch (e: Exception) {
+            _errorPostulaciones.value = e.message ?: "Error desconocido al cargar las postulaciones"
+        } finally {
+            _cargando.value = false
+        }
     }
 
     private suspend fun refrescar() {
         _cargando.value = true
         _error.value = null
+        _errorPostulaciones.value = null
+        // Cada error es independiente: un 403 en un endpoint no borra el otro listado.
         try {
             _listaSolicitudes.value = repository.listarRemotas()
         } catch (e: Exception) {
             _error.value = e.message ?: "Error desconocido al cargar las solicitudes"
-        } finally {
-            _cargando.value = false
         }
+        try {
+            _listaPostulaciones.value = repository.listarPostulacionesRemotas()
+        } catch (e: Exception) {
+            _errorPostulaciones.value = e.message ?: "Error desconocido al cargar las postulaciones"
+        }
+        _cargando.value = false
     }
 
     /** PUT /api/solicitudes/{id}: cambia el estado y vuelve a consultar el listado. */
@@ -236,6 +332,27 @@ class SolicitudViewModel(application: Application) : AndroidViewModel(applicatio
                 refrescar()
             } catch (e: Exception) {
                 _error.value = e.message ?: "No se pudo actualizar el estado"
+                _cargando.value = false
+            }
+        }
+    }
+
+    /** PUT /api/postulaciones/{id}: solo ADMIN cambia el estado y se recarga la pestaña. */
+    fun cambiarEstadoPostulacion(postulacion: PostulacionDto, nuevoEstado: String) {
+        val id = postulacion.id ?: return
+        viewModelScope.launch {
+            try {
+                repository.actualizarPostulacionRemota(id, nuevoEstado)
+                refrescar()
+            } catch (e: ApiException) {
+                _errorPostulaciones.value = when (e.codigo) {
+                    401 -> "Tu sesión venció. Vuelve a iniciar sesión para cambiar el estado."
+                    403 -> "Solo un ADMIN puede cambiar el estado de las postulaciones."
+                    else -> "No se pudo actualizar la postulación (HTTP ${e.codigo})."
+                }
+                _cargando.value = false
+            } catch (e: Exception) {
+                _errorPostulaciones.value = e.message ?: "No se pudo actualizar la postulación"
                 _cargando.value = false
             }
         }

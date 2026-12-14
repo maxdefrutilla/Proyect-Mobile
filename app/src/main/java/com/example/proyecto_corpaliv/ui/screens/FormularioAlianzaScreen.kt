@@ -59,7 +59,9 @@ import androidx.compose.ui.platform.LocalFocusManager
 fun FormularioAlianzaScreen(
     onVerSolicitudes: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: SolicitudViewModel = viewModel()
+    viewModel: SolicitudViewModel = viewModel(),
+    puedeGestionarSolicitudes: Boolean = true,
+    rol: String? = null
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
@@ -119,6 +121,78 @@ fun FormularioAlianzaScreen(
         )
     }
 
+    val esEmpresa = puedeGestionarSolicitudes
+
+    if (esEmpresa) {
+        FormularioAlianzaEmpresa(
+            modifier = modifier,
+            scrollState = scrollState,
+            viewModel = viewModel,
+            onVerSolicitudes = onVerSolicitudes,
+            nombreEmpresa = nombreEmpresa,
+            emailContacto = emailContacto,
+            telefono = telefono,
+            cantidadTrabajadores = cantidadTrabajadores,
+            fechaReunion = fechaReunion,
+            requiereCapacitacion = requiereCapacitacion,
+            aceptaTerminos = aceptaTerminos,
+            nombreError = nombreError,
+            emailError = emailError,
+            telefonoError = telefonoError,
+            cantidadError = cantidadError,
+            fechaError = fechaError,
+            terminosError = terminosError,
+            datePickerDialog = datePickerDialog,
+            focusManager = focusManager
+        )
+    } else {
+        FormularioParticipacionComunidad(
+            modifier = modifier,
+            scrollState = scrollState,
+            viewModel = viewModel,
+            onVerSolicitudes = onVerSolicitudes,
+            rol = rol,
+            nombreEmpresa = nombreEmpresa,
+            emailContacto = emailContacto,
+            telefono = telefono,
+            cantidadTrabajadores = cantidadTrabajadores,
+            fechaReunion = fechaReunion,
+            requiereCapacitacion = requiereCapacitacion,
+            aceptaTerminos = aceptaTerminos,
+            nombreError = nombreError,
+            emailError = emailError,
+            telefonoError = telefonoError,
+            cantidadError = cantidadError,
+            fechaError = fechaError,
+            terminosError = terminosError,
+            datePickerDialog = datePickerDialog,
+            focusManager = focusManager
+        )
+    }
+}
+
+@Composable
+private fun FormularioAlianzaEmpresa(
+    modifier: Modifier,
+    scrollState: androidx.compose.foundation.ScrollState,
+    viewModel: SolicitudViewModel,
+    onVerSolicitudes: () -> Unit,
+    nombreEmpresa: String,
+    emailContacto: String,
+    telefono: String,
+    cantidadTrabajadores: String,
+    fechaReunion: String,
+    requiereCapacitacion: Boolean,
+    aceptaTerminos: Boolean,
+    nombreError: String?,
+    emailError: String?,
+    telefonoError: String?,
+    cantidadError: String?,
+    fechaError: String?,
+    terminosError: String?,
+    datePickerDialog: DatePickerDialog,
+    focusManager: androidx.compose.ui.focus.FocusManager
+) {
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -371,6 +445,209 @@ fun FormularioAlianzaScreen(
             )
             Spacer(Modifier.width(8.dp))
             Text("Ver solicitudes enviadas")
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun FormularioParticipacionComunidad(
+    modifier: Modifier,
+    scrollState: androidx.compose.foundation.ScrollState,
+    viewModel: SolicitudViewModel,
+    onVerSolicitudes: () -> Unit,
+    rol: String?,
+    nombreEmpresa: String,
+    emailContacto: String,
+    telefono: String,
+    cantidadTrabajadores: String,
+    fechaReunion: String,
+    requiereCapacitacion: Boolean,
+    aceptaTerminos: Boolean,
+    nombreError: String?,
+    emailError: String?,
+    telefonoError: String?,
+    cantidadError: String?,
+    fechaError: String?,
+    terminosError: String?,
+    datePickerDialog: DatePickerDialog,
+    focusManager: androidx.compose.ui.focus.FocusManager
+) {
+    val esVoluntario = rol == "VOLUNTARIO"
+    val titulo = if (esVoluntario) "Postulación de voluntariado" else "Postulación de donación / apoyo"
+    val bajada = if (esVoluntario) {
+        "Completa este formulario para postular como voluntario/a en CORPALIV y Alba Lab. Te contactaremos para coordinar."
+    } else {
+        "Completa este formulario para ofrecer una donación o apoyo a CORPALIV y Alba Lab. Te contactaremos para coordinar."
+    }
+    val labelNombre = if (esVoluntario) "Nombre completo" else "Nombre completo u organización"
+    val labelCantidad = if (esVoluntario) "Cantidad de personas que participarán" else "Cantidad de personas / ítems a donar"
+    val labelFecha = if (esVoluntario) "Fecha disponible para participar" else "Fecha disponible para coordinar"
+    val labelCapacitacion = if (esVoluntario) "Necesito orientación/capacitación previa" else "Requiero coordinación o retiro"
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(scrollState)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text(
+            text = titulo,
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Text(
+            text = bajada,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Card(
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+            )
+        ) {
+            Text(
+                text = "Cuenta: ${rol ?: "sin rol"}. Este formulario es para la comunidad (voluntariado/donación).",
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(12.dp)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        OutlinedTextField(
+            value = nombreEmpresa,
+            onValueChange = { viewModel.onNombreChange(it) },
+            label = { Text(labelNombre) },
+            modifier = Modifier.fillMaxWidth(),
+            isError = nombreError != null,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+            supportingText = { nombreError?.let { Text(it, color = MaterialTheme.colorScheme.error) } },
+            singleLine = true
+        )
+
+        OutlinedTextField(
+            value = emailContacto,
+            onValueChange = { viewModel.onEmailChange(it) },
+            label = { Text("Correo electrónico de contacto") },
+            modifier = Modifier.fillMaxWidth(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+            isError = emailError != null,
+            supportingText = { emailError?.let { Text(it, color = MaterialTheme.colorScheme.error) } },
+            singleLine = true
+        )
+
+        OutlinedTextField(
+            value = telefono,
+            onValueChange = { viewModel.onTelefonoChange(it) },
+            label = { Text("Teléfono de contacto") },
+            modifier = Modifier.fillMaxWidth(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Next),
+            isError = telefonoError != null,
+            supportingText = { telefonoError?.let { Text(it, color = MaterialTheme.colorScheme.error) } },
+            singleLine = true
+        )
+
+        OutlinedTextField(
+            value = cantidadTrabajadores,
+            onValueChange = { viewModel.onCantidadChange(it) },
+            label = { Text(labelCantidad) },
+            modifier = Modifier.fillMaxWidth(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+            isError = cantidadError != null,
+            supportingText = { cantidadError?.let { Text(it, color = MaterialTheme.colorScheme.error) } },
+            singleLine = true
+        )
+
+        OutlinedTextField(
+            value = fechaReunion,
+            onValueChange = { },
+            readOnly = true,
+            label = { Text(labelFecha) },
+            placeholder = { Text("Selecciona una fecha") },
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { datePickerDialog.show() },
+            isError = fechaError != null,
+            trailingIcon = {
+                if (fechaError != null) {
+                    Icon(
+                        imageVector = Icons.Filled.Warning,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Filled.DateRange,
+                        contentDescription = "Abrir calendario",
+                        modifier = Modifier.clickable { datePickerDialog.show() }
+                    )
+                }
+            },
+            supportingText = { fechaError?.let { Text(it, color = MaterialTheme.colorScheme.error) } }
+        )
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(text = labelCapacitacion, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                }
+                Switch(checked = requiereCapacitacion, onCheckedChange = { viewModel.onRequiereCapacitacionChange(it) })
+            }
+        }
+
+        Column(Modifier.fillMaxWidth()) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = aceptaTerminos, onCheckedChange = { viewModel.onAceptaTerminosChange(it) })
+                Text(text = "Acepto ser contactado/a y los términos de participación", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 12.dp))
+            }
+            terminosError?.let {
+                Text(text = it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 12.dp))
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Button(
+            onClick = { viewModel.guardarPostulacion(rol) },
+            modifier = Modifier.fillMaxWidth().height(50.dp)
+        ) {
+            Text(if (esVoluntario) "Enviar postulación de voluntariado" else "Enviar ofrecimiento de donación")
+        }
+
+        Text(
+            text = "Tu postulación se envía al servidor con tu correo y tipo de cuenta. " +
+                "También se guarda una copia en el dispositivo como respaldo.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        OutlinedButton(
+            onClick = onVerSolicitudes,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.List,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text("Ver mis postulaciones")
         }
 
         Spacer(modifier = Modifier.height(8.dp))

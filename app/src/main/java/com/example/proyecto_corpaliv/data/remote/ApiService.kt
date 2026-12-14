@@ -3,6 +3,7 @@ package com.example.proyecto_corpaliv.data.remote
 import com.example.proyecto_corpaliv.data.remote.dto.ForgotPasswordRequest
 import com.example.proyecto_corpaliv.data.remote.dto.ForgotPasswordResponse
 import com.example.proyecto_corpaliv.data.remote.dto.MeResponse
+import com.example.proyecto_corpaliv.data.remote.dto.PostulacionDto
 import com.example.proyecto_corpaliv.data.remote.dto.RegisterRequest
 import com.example.proyecto_corpaliv.data.remote.dto.ResetPasswordRequest
 import com.example.proyecto_corpaliv.data.remote.dto.ResetPasswordResponse
@@ -42,6 +43,23 @@ interface ApiService {
 
     @DELETE("api/solicitudes/{id}")
     suspend fun eliminarSolicitud(@Path("id") id: Long): Response<ResponseBody>
+
+    // --- Postulaciones de comunidad (alianza-service) ---
+
+    @GET("api/postulaciones")
+    suspend fun getPostulaciones(): Response<List<PostulacionDto>>
+
+    @GET("api/postulaciones/{id}")
+    suspend fun getPostulacion(@Path("id") id: Long): Response<PostulacionDto>
+
+    @POST("api/postulaciones")
+    suspend fun crearPostulacion(@Body postulacion: PostulacionDto): Response<PostulacionDto>
+
+    @PUT("api/postulaciones/{id}")
+    suspend fun actualizarPostulacion(
+        @Path("id") id: Long,
+        @Body cambios: Map<String, String>
+    ): Response<PostulacionDto>
 
     // --- Catálogo de productos (catalogo-service) ---
 

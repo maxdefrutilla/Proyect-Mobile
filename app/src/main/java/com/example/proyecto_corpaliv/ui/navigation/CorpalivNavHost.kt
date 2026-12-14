@@ -21,6 +21,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.navigation.NavHostController
@@ -58,6 +59,11 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.compose.runtime.LaunchedEffect
 import com.example.proyecto_corpaliv.ui.screens.RecuperarPasswordScreen
 
+private fun puedeGestionarSolicitudes(rol: String?): Boolean =
+    rol == "ADMIN" || rol == "EMPRESA"
+
+private fun esAdmin(rol: String?): Boolean = rol == "ADMIN"
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CorpalivApp(
@@ -70,6 +76,7 @@ fun CorpalivApp(
     val catalogoViewModel: CatalogoViewModel = viewModel()
     // Compartido entre AuthScreen, RegistroScreen y PerfilScreen.
     val authViewModel: AuthViewModel = viewModel()
+    val rol by authViewModel.rol.collectAsStateWithLifecycle()
 
     // Si el token vence o hay 401/403, se cierra sesión y se vuelve al login
     // desde cualquier pantalla (no solo desde Perfil).
@@ -259,7 +266,8 @@ fun CorpalivApp(
                             restoreState = true
                         }
                     },
-                    onAbrirContacto = { navController.navigate(Rutas.CONTACTO) }
+                    onAbrirContacto = { navController.navigate(Rutas.CONTACTO) },
+                    rol = rol
                 )
             }
 
@@ -285,12 +293,14 @@ fun CorpalivApp(
 
             composable(Rutas.CONTACTO) {
                 FormularioAlianzaScreen(
-                    onVerSolicitudes = { navController.navigate(Rutas.SOLICITUDES) }
+                    onVerSolicitudes = { navController.navigate(Rutas.SOLICITUDES) },
+                    puedeGestionarSolicitudes = puedeGestionarSolicitudes(rol),
+                    rol = rol
                 )
             }
 
             composable(Rutas.SOLICITUDES) {
-                SolicitudesScreen()
+                SolicitudesScreen(esAdmin = esAdmin(rol), rol = rol)
             }
 
             composable(
@@ -302,7 +312,8 @@ fun CorpalivApp(
                 val id = entrada.arguments?.getString("programaId").orEmpty()
                 DetalleProgramaScreen(
                     programa = repositorio.programa(id),
-                    onContactar = { navController.navigate(Rutas.CONTACTO) }
+                    onContactar = { navController.navigate(Rutas.CONTACTO) },
+                    rol = rol
                 )
             }
 
@@ -326,7 +337,8 @@ fun CorpalivApp(
                 DetalleOfertaScreen(
                     ofertaId = id,
                     viewModel = catalogoViewModel,
-                    onContactar = { navController.navigate(Rutas.CONTACTO) }
+                    onContactar = { navController.navigate(Rutas.CONTACTO) },
+                    rol = rol
                 )
             }
 
